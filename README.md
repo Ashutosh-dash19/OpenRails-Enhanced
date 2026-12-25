@@ -6,8 +6,6 @@
 
 
 
-!\[Version](https://img.shields.io/badge/Version-1.0.0--beta-blue)
-
 !\[Base](https://img.shields.io/badge/Open%20Rails-1.5.1-orange)
 
 !\[Platform](https://img.shields.io/badge/Platform-Windows-blue)
@@ -110,45 +108,49 @@ This is an experimental development version. Universal route compatibility and r
 
 
 
-\## Installation
+\## Installation and Developer Guide
 
 
 
-A downloadable beta installation package and detailed installation instructions are currently being prepared.
+For complete instructions, refer to the \[Build and Installation Guide](BUILD.md).
 
 
 
-The development source code is available in this repository.
+The guide includes:
 
 
 
-\## Development Roadmap
+\- Repository cloning and updating.
+
+\- Build prerequisites and dependency configuration.
+
+\- Source code compilation.
+
+\- Manual installation and restoration.
+
+\- Station lighting configuration.
+
+\- Troubleshooting and known limitations.
 
 
 
-\- \[x] Independent stationary dynamic lighting
+\## Project Status
 
-\- \[x] Multiple active light sources
 
-\- \[x] Spatial light grouping
 
-\- \[x] Balanced lighting intensity
+Active development has been discontinued in favor of newer Open Rails versions.
 
-\- \[x] Day/night texture transition improvements
 
-\- \[ ] Universal route scanner
 
-\- \[ ] Automatic station asset classification
+This repository remains available as an experimental proof of concept for educational purposes and independent community development.
 
-\- \[ ] Automatic dynamic light placement
 
-\- \[ ] Universal scenery self-illumination
 
-\- \[ ] Desktop lighting configuration application
+Source compilation has been successfully verified in the original development environment. No precompiled binary release or automated installer is provided.
 
-\- \[ ] Automated backup and restoration
 
-\- \[ ] Multi-route compatibility testing
+
+Developers are welcome to fork, modify and extend this project under the applicable license.
 
 
 
