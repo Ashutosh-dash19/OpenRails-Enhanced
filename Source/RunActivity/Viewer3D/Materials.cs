@@ -1,4 +1,4 @@
-﻿// COPYRIGHT 2009, 2010, 2011, 2012, 2013, 2014 by the Open Rails project.
+// COPYRIGHT 2009, 2010, 2011, 2012, 2013, 2014 by the Open Rails project.
 // 
 // This file is part of Open Rails.
 // 
@@ -469,6 +469,85 @@ namespace Orts.Viewer3D
         float fadeDuration = -1;
         float clampValue = 1;
         float distance = 1000;
+        // Prototype: fixed route-local lights, independent of the player headlight.
+        readonly List<WorldLocation> stationLights = new List<WorldLocation>();
+        bool stationLightsLoaded;
+        readonly Vector4[] activeStationLights = new Vector4[50];
+        readonly float[] stationDistances = new float[50];
+        readonly Vector4[] stationBounds = new Vector4[5];
+        sealed class StationLightComparer : IComparer<Vector4>
+        {
+            internal static readonly StationLightComparer Instance = new StationLightComparer();
+            public int Compare(Vector4 a, Vector4 b)
+            {
+                int c = a.X.CompareTo(b.X);
+                return c != 0 ? c : a.Z.CompareTo(b.Z);
+            }
+        }
+        void UpdateStationLights()
+        {
+            if (!stationLightsLoaded)
+            {
+                stationLightsLoaded = true;
+                var path = Path.Combine(Viewer.Simulator.RoutePath, "OpenRails", "StationLights.csv");
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        foreach (var line in File.ReadAllLines(path))
+                        {
+                            if (String.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("#")) continue;
+                            var f = line.Split(',');
+                            if (f.Length != 5) continue;
+                            var culture = System.Globalization.CultureInfo.InvariantCulture;
+                            stationLights.Add(new WorldLocation(int.Parse(f[0], culture), int.Parse(f[1], culture),
+                                float.Parse(f[2], culture), float.Parse(f[3], culture), float.Parse(f[4], culture)));
+                        }
+                        Trace.TraceInformation("Station lighting: loaded {0} emitters", stationLights.Count);
+                    }
+                    catch (Exception e) { stationLights.Clear(); Trace.TraceWarning("Station lighting disabled: {0}", e.Message); }
+                }
+            }
+            int count = 0;
+            if (sunDirection.Y <= -0.05f && Viewer.Camera != null)
+            {
+                var camera = Viewer.Camera.XnaLocation(Viewer.Camera.CameraWorldLocation);
+                foreach (var location in stationLights)
+                {
+                    var pos = Viewer.Camera.XnaLocation(location);
+                    float d = Vector3.DistanceSquared(camera, pos);
+                    if (d >= 1200f * 1200f || (count == 50 && d >= stationDistances[49])) continue;
+                    int i = Math.Min(count, 49);
+                    while (i > 0 && d < stationDistances[i - 1])
+                    {
+                        stationDistances[i] = stationDistances[i - 1];
+                        activeStationLights[i] = activeStationLights[i - 1];
+                        i--;
+                    }
+                    stationDistances[i] = d;
+                    activeStationLights[i] = new Vector4(pos, 2.0f);
+                    if (count < 50) count++;
+                }
+            }
+            // Sort by horizontal position to make group bounds spatially coherent.
+            Array.Sort(activeStationLights, 0, count, StationLightComparer.Instance);
+            for (int g = 0; g < 5; g++)
+            {
+                int start = g * 10, end = Math.Min(start + 10, count);
+                var bounds = new Vector4(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+                for (int i = start; i < end; i++)
+                {
+                    var v = activeStationLights[i];
+                    bounds.X = Math.Min(bounds.X, v.X - 30f);
+                    bounds.Y = Math.Min(bounds.Y, v.Z - 30f);
+                    bounds.Z = Math.Max(bounds.Z, v.X + 30f);
+                    bounds.W = Math.Max(bounds.W, v.Z + 30f);
+                }
+                stationBounds[g] = start < end ? bounds : Vector4.Zero;
+            }
+            SceneryShader.SetStationLights(activeStationLights, stationBounds, count);
+        }
+
         internal void UpdateShaders()
         {
             if(Viewer.Settings.UseMSTSEnv == false)
@@ -532,6 +611,7 @@ namespace Orts.Viewer3D
                 SceneryShader.SetHeadlightOff();
             }
             // End headlight illumination
+            UpdateStationLights();
             if (Viewer.Settings.UseMSTSEnv == false)
             {
                 SceneryShader.Overcast = Viewer.Simulator.Weather.OvercastFactor;

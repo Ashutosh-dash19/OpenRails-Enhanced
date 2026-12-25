@@ -1,45 +1,45 @@
-﻿// COPYRIGHT 2009, 2010, 2011, 2012, 2013, 2014 by the Open Rails project.
-// 
+// COPYRIGHT 2009, 2010, 2011, 2012, 2013, 2014 by the Open Rails project.
+//
 // This file is part of Open Rails.
-// 
+//
 // Open Rails is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
-// 
+//
 // Open Rails is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
-// 
+//
 // You should have received a copy of the GNU General Public License
 // along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
-// This file is the responsibility of the 3D & Environment Team. 
+// This file is the responsibility of the 3D & Environment Team.
 
 /* SCENERY
- * 
+ *
  * Scenery objects are specified in WFiles located in the WORLD folder of the route.
  * Each WFile describes scenery for a 2048 meter square region of the route.
- * This assembly is responsible for loading and unloading the WFiles as 
- * the camera moves over the route.  
- * 
- * Loaded WFiles are each represented by an instance of the WorldFile class. 
- * 
- * A SceneryDrawer object is created by the Viewer. Each time SceneryDrawer.Update is 
- * called, it disposes of WorldFiles that have gone out of range, and creates new 
+ * This assembly is responsible for loading and unloading the WFiles as
+ * the camera moves over the route.
+ *
+ * Loaded WFiles are each represented by an instance of the WorldFile class.
+ *
+ * A SceneryDrawer object is created by the Viewer. Each time SceneryDrawer.Update is
+ * called, it disposes of WorldFiles that have gone out of range, and creates new
  * WorldFile objects for WFiles that have come into range.
- * 
- * Currently the SceneryDrawer. Update is called 10 times a second from a background 
+ *
+ * Currently the SceneryDrawer. Update is called 10 times a second from a background
  * thread in the Viewer class.
- * 
- * SceneryDrawer loads the WFile in which the viewer is located, and the 8 WFiles 
+ *
+ * SceneryDrawer loads the WFile in which the viewer is located, and the 8 WFiles
  * surrounding the viewer.
- * 
+ *
  * When a WorldFile object is created, it creates StaticShape objects for each scenery
  * item.  The StaticShape objects add themselves to the Viewer's content list, sharing
  * mesh files and textures wherever possible.
- * 
+ *
  */
 
 using Microsoft.Xna.Framework;
@@ -109,47 +109,50 @@ namespace Orts.Viewer3D
                 Viewer.tryLoadingNightTextures = true; // when Tiles loaded change you can try
                 Viewer.tryLoadingDayTextures = true; // when Tiles loaded change you can try
             }
-            else if (Viewer.NightTexturesNotLoaded && !Viewer.IsBeforeNoon && Viewer.tryLoadingNightTextures)
+            else if (Viewer.NightTexturesNotLoaded &&
+                     Viewer.tryLoadingNightTextures &&
+                     (Viewer.IsNighttime ||
+                      (!Viewer.IsBeforeNoon &&
+                       Viewer.MaterialManager.sunDirection.Y < 0.10f)))
             {
-                var sunHeight = Viewer.MaterialManager.sunDirection.Y;
-                if (sunHeight < 0.10f && sunHeight > 0.01)
+                var remainingMemorySpace =
+                    Viewer.LoadMemoryThreshold -
+                    Viewer.Game.HostProcess.CPUMemoryWorkingSet;
+
+                if (remainingMemorySpace >= 0)
                 {
-                    var remainingMemorySpace = Viewer.LoadMemoryThreshold - Viewer.Game.HostProcess.CPUMemoryWorkingSet;
-                    if (remainingMemorySpace >= 0) // if not we'll try again
-                    {
-                        // Night is coming, it's time to load the night textures
-                        var success = Viewer.MaterialManager.LoadNightTextures();
-                        if (success)
-                        {
-                            Viewer.NightTexturesNotLoaded = false;
-                        }
-                    }
+                    var success =
+                        Viewer.MaterialManager.LoadNightTextures();
+
+                    if (success)
+                        Viewer.NightTexturesNotLoaded = false;
+
                     Viewer.tryLoadingNightTextures = false;
                 }
-                else if (sunHeight <= 0.01)
-                    Viewer.NightTexturesNotLoaded = false; // too late to try, we must give up and we don't load the night textures
             }
-            else if (Viewer.DayTexturesNotLoaded && Viewer.IsBeforeNoon && Viewer.tryLoadingDayTextures)
+            else if (Viewer.DayTexturesNotLoaded &&
+                     Viewer.tryLoadingDayTextures &&
+                     (Viewer.IsDaytime ||
+                      (Viewer.IsBeforeNoon &&
+                       Viewer.MaterialManager.sunDirection.Y > -0.10f)))
             {
-                var sunHeight = Viewer.MaterialManager.sunDirection.Y;
-                if (sunHeight > -0.10f && sunHeight < -0.01)
+                var remainingMemorySpace =
+                    Viewer.LoadMemoryThreshold -
+                    Viewer.Game.HostProcess.CPUMemoryWorkingSet;
+
+                if (remainingMemorySpace >= 0)
                 {
-                    var remainingMemorySpace = Viewer.LoadMemoryThreshold - Viewer.Game.HostProcess.CPUMemoryWorkingSet;
-                    if (remainingMemorySpace >= 0) // if not we'll try again
-                    {
-                        // Day is coming, it's time to load the day textures
-                        var success = Viewer.MaterialManager.LoadDayTextures();
-                        if (success)
-                        {
-                            Viewer.DayTexturesNotLoaded = false;
-                        }
-                    }
+                    var success =
+                        Viewer.MaterialManager.LoadDayTextures();
+
+                    if (success)
+                        Viewer.DayTexturesNotLoaded = false;
+
                     Viewer.tryLoadingDayTextures = false;
                 }
-                else if (sunHeight >= -0.01)
-                    Viewer.DayTexturesNotLoaded = false; // too late to try, we must give up and we don't load the day textures. TODO: is this OK?
             }
         }
+
 
         [CallOnThread("Loader")]
         internal void Mark()
@@ -274,7 +277,7 @@ namespace Orts.Viewer3D
                 return;
             }
 
-            // read the world file 
+            // read the world file
             var WFile = new Orts.Formats.Msts.WorldFile(WFilePath);
 
             // check for existence of world file in OpenRails subfolder
@@ -409,7 +412,7 @@ namespace Orts.Viewer3D
                             }
                         }
                         if (viewer.Simulator.Settings.Wire == true && viewer.Simulator.TRK.Tr_RouteFile.Electrified == true
-                            && worldObject.StaticDetailLevel != 2   // Make it compatible with routes that use 'HideWire', a workaround for MSTS that 
+                            && worldObject.StaticDetailLevel != 2   // Make it compatible with routes that use 'HideWire', a workaround for MSTS that
                             && worldObject.StaticDetailLevel != 3   // allowed a mix of electrified and non electrified track see http://msts.steam4me.net/tutorials/hidewire.html
                             )
                         {
@@ -476,7 +479,7 @@ namespace Orts.Viewer3D
                     }
                     else if (worldObject.GetType() == typeof(StaticObj))
                     {
-                        // preTestShape for lookup if it is an animated clock shape with subobjects named as clock hands 
+                        // preTestShape for lookup if it is an animated clock shape with subobjects named as clock hands
                         StaticShape preTestShape = (new StaticShape(viewer, shapeFilePath, worldMatrix, shadowCaster ? ShapeFlags.ShadowCaster : ShapeFlags.None));
 
                         // FirstOrDefault() checks for "animations( 0 )" as this is a valid entry in *.s files

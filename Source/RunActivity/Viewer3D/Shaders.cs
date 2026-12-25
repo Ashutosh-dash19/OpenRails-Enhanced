@@ -1,4 +1,4 @@
-﻿// COPYRIGHT 2009, 2010, 2011, 2012, 2013 by the Open Rails project.
+// COPYRIGHT 2009, 2010, 2011, 2012, 2013 by the Open Rails project.
 // 
 // This file is part of Open Rails.
 // 
@@ -101,6 +101,7 @@ namespace Orts.Viewer3D
         readonly EffectParameter headlightDirection;
         readonly EffectParameter headlightRcpDistance;
         readonly EffectParameter headlightColor;
+        readonly EffectParameter stationLightArray, stationLightBounds, stationLightCount;
         readonly EffectParameter overcast;
         readonly EffectParameter viewerPos;
         readonly EffectParameter imageTextureIsNight;
@@ -212,6 +213,16 @@ namespace Orts.Viewer3D
             headlightColor.SetValue(color);
         }
 
+        public void SetStationLights(Vector4[] lights, Vector4[] bounds, int count)
+        {
+            stationLightCount.SetValue(count);
+            if (count > 0)
+            {
+                stationLightArray.SetValue(lights);
+                stationLightBounds.SetValue(bounds);
+            }
+        }
+
         public void SetHeadlightOff()
         {
             headlightPosition.SetValue(Vector4.Zero);
@@ -253,6 +264,9 @@ namespace Orts.Viewer3D
             headlightDirection = Parameters["HeadlightDirection"];
             headlightRcpDistance = Parameters["HeadlightRcpDistance"];
             headlightColor = Parameters["HeadlightColor"];
+            stationLightArray = Parameters["StationLightArray"];
+            stationLightBounds = Parameters["StationLightBounds"];
+            stationLightCount = Parameters["StationLightCount"];
             overcast = Parameters["Overcast"];
             viewerPos = Parameters["ViewerPos"];
             imageTextureIsNight = Parameters["ImageTextureIsNight"];

@@ -41,6 +41,9 @@ float4   LightVector_ZFar;  // xyz = direction vector to sun (world), w = z-far 
 float4   HeadlightPosition;     // xyz = position; w = lighting fading.
 float4   HeadlightDirection;    // xyz = normalized direction (length = distance to light); w = 0.5 * (1 - min dot product).
 float    HeadlightRcpDistance;  // reciprocal length = reciprocal distance to light
+float4 StationLightArray[50];
+float4 StationLightBounds[5];
+int StationLightCount;
 float4   HeadlightColor;        // rgba = color
 float2   Overcast;      // Lower saturation & brightness when overcast. x = FullBrightness, y = HalfBrightness
 float3   ViewerPos;     // Viewer's world coordinates.
@@ -426,6 +429,21 @@ float3 _PSGetOvercastColor(in float4 Color, in VERTEX_OUTPUT In)
 	return lerp(intensity, Color.rgb, 0.8) * 0.5;
 }
 
+// Station emitters use the legacy cone falloff, pointing down.
+float StationLightShade(float4 lamp, float3 surface, float3 normal)
+{
+    float3 delta = surface - lamp.xyz;
+    float d2 = dot(delta, delta);
+    if (d2 >= 900.0 || delta.y > 0.0 || dot(normal, -delta) < 0.0) return 0.0;
+    float dist = max(sqrt(d2), 0.001);
+    float3 ray = delta / dist;
+    float coneDot = -ray.y;
+    float shade = step(0, coneDot) * step(0, dot(normal, -ray));
+    shade *= saturate(0.1786062 / max(0.0001, 1 - coneDot));
+    shade *= saturate(1 - dist / 30.0);
+    return shade * lamp.w;
+}
+
 // Applies the lighting effect of the train's headlights, including
 // fade-in/fade-out animations.
 void _PSApplyHeadlights(inout float3 Color, in float3 OriginalColor, in VERTEX_OUTPUT In)
@@ -439,6 +457,24 @@ void _PSApplyHeadlights(inout float3 Color, in float3 OriginalColor, in VERTEX_O
 	shading *= saturate(1 - length(In.LightDir_Fog.xyz) * HeadlightRcpDistance);
 	shading *= HeadlightPosition.w;
 	Color += OriginalColor * HeadlightColor.rgb * HeadlightColor.a * shading;
+    float3 surface = In.LightDir_Fog.xyz + HeadlightPosition.xyz;
+    [branch] if (StationLightCount > 0)
+    {
+        float illumination = 0.0;
+        [loop] for (int g = 0; g < 5; g++)
+        {
+            if (g * 10 >= StationLightCount) break;
+            float4 bounds = StationLightBounds[g];
+            [branch] if (all(surface.xz >= bounds.xy) && all(surface.xz <= bounds.zw))
+            {
+                [loop] for (int i = g * 10; i < min(g * 10 + 10, StationLightCount); i++)
+                    illumination += StationLightShade(StationLightArray[i], surface, In.Normal_Light.xyz);
+            }
+        }
+        // Compress overlapping station lights without changing locomotive headlights.
+        float balancedIllumination = 0.65 * illumination / (1.0 + illumination);
+        Color += OriginalColor * balancedIllumination;
+    }
 }
 
 // Applies distance fog to the pixel.
@@ -638,119 +674,119 @@ float4 PSSignalLight(in VERTEX_OUTPUT In) : COLOR0
 
 technique ImageLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSGeneral9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSImage9_1();
+		VertexShader = compile vs_4_0 VSGeneral9_1();
+		PixelShader = compile ps_4_0 PSImage9_1();
 	}
 }
 
 technique ImageLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSGeneral9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSImage9_3();
+		VertexShader = compile vs_4_0 VSGeneral9_3();
+		PixelShader = compile ps_4_0 PSImage9_3();
 	}
 }
 
 technique TransferLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSTransfer9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSImage9_1();
+		VertexShader = compile vs_4_0 VSTransfer9_1();
+		PixelShader = compile ps_4_0 PSImage9_1();
 	}
 }
 
 technique TransferLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSTransfer3();
-		PixelShader = compile ps_4_0_level_9_3 PSImage9_3Clamp();
+		VertexShader = compile vs_4_0 VSTransfer3();
+		PixelShader = compile ps_4_0 PSImage9_3Clamp();
 	}
 }
 
 technique Forest {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSForest();
-		PixelShader = compile ps_4_0_level_9_1 PSVegetation();
+		VertexShader = compile vs_4_0 VSForest();
+		PixelShader = compile ps_4_0 PSVegetation();
 	}
 }
 
 technique VegetationLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSGeneral9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSVegetation();
+		VertexShader = compile vs_4_0 VSGeneral9_1();
+		PixelShader = compile ps_4_0 PSVegetation();
 	}
 }
 
 technique VegetationLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSGeneral9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSVegetation();
+		VertexShader = compile vs_4_0 VSGeneral9_3();
+		PixelShader = compile ps_4_0 PSVegetation();
 	}
 }
 
 technique TerrainLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSTerrain9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSTerrain9_1();
+		VertexShader = compile vs_4_0 VSTerrain9_1();
+		PixelShader = compile ps_4_0 PSTerrain9_1();
 	}
 }
 
 technique TerrainLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSTerrain9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSTerrain9_3();
+		VertexShader = compile vs_4_0 VSTerrain9_3();
+		PixelShader = compile ps_4_0 PSTerrain9_3();
 	}
 }
 
 technique DarkShadeLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSGeneral9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSDarkShade();
+		VertexShader = compile vs_4_0 VSGeneral9_1();
+		PixelShader = compile ps_4_0 PSDarkShade();
 	}
 }
 
 technique DarkShadeLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSGeneral9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSDarkShade();
+		VertexShader = compile vs_4_0 VSGeneral9_3();
+		PixelShader = compile ps_4_0 PSDarkShade();
 	}
 }
 
 technique HalfBrightLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSGeneral9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSHalfBright();
+		VertexShader = compile vs_4_0 VSGeneral9_1();
+		PixelShader = compile ps_4_0 PSHalfBright();
 	}
 }
 
 technique HalfBrightLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSGeneral9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSHalfBright();
+		VertexShader = compile vs_4_0 VSGeneral9_3();
+		PixelShader = compile ps_4_0 PSHalfBright();
 	}
 }
 
 technique FullBrightLevel9_1 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSGeneral9_1();
-		PixelShader = compile ps_4_0_level_9_1 PSFullBright();
+		VertexShader = compile vs_4_0 VSGeneral9_1();
+		PixelShader = compile ps_4_0 PSFullBright();
 	}
 }
 
 technique FullBrightLevel9_3 {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_3 VSGeneral9_3();
-		PixelShader = compile ps_4_0_level_9_3 PSFullBright();
+		VertexShader = compile vs_4_0 VSGeneral9_3();
+		PixelShader = compile ps_4_0 PSFullBright();
 	}
 }
 
 technique SignalLight {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSSignalLight();
-		PixelShader = compile ps_4_0_level_9_1 PSSignalLight();
+		VertexShader = compile vs_4_0 VSSignalLight();
+		PixelShader = compile ps_4_0 PSSignalLight();
 	}
 }
 
 technique SignalLightGlow {
 	pass Pass_0 {
-		VertexShader = compile vs_4_0_level_9_1 VSSignalLightGlow();
-		PixelShader = compile ps_4_0_level_9_1 PSSignalLight();
+		VertexShader = compile vs_4_0 VSSignalLightGlow();
+		PixelShader = compile ps_4_0 PSSignalLight();
 	}
 }
